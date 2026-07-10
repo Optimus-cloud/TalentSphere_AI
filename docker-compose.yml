@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  # Database Service (PostgreSQL 15)
+  db:
+    image: postgres:15-alpine
+    container_name: talentsphere-workforce-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: workforce
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d workforce"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # Backend REST API Service
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: talentsphere-workforce-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/workforce
+      - SECRET_KEY=TALENTSPHERE_SECRET_KEY_FOR_ENTERPRISE_WORKFORCE_INTELLIGENCE_2026
+      - ACCESS_TOKEN_EXPIRE_MINUTES=480
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: always
+
+  # Frontend Web Client (Nginx serving React)
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: talentsphere-workforce-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    restart: always
+
+volumes:
+  postgres_data:
